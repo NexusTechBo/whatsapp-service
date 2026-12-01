@@ -3,8 +3,10 @@ import path from 'node:path';
 import makeWASocket, {
     Browsers,
     DisconnectReason,
+    fetchLatestWaWebVersion,
     jidDecode,
     useMultiFileAuthState,
+    type WAVersion,
     type WASocket,
 } from '@whiskeysockets/baileys';
 import type { Logger } from 'pino';
@@ -24,6 +26,22 @@ export interface SendMessageInput {
 const QR_WAIT_TIMEOUT_MS = 60_000;
 const QR_TIMEOUT_MS = 20_000;
 const RECONNECT_DELAY_MS = 3_000;
+const VERSION_CACHE_MS = 6 * 60 * 60 * 1000;
+
+// WhatsApp rejects outdated client versions with a 405 before sending a QR, and the
+// version bundled with Baileys goes stale, so ask WhatsApp Web for the current one.
+let cachedVersion: { version: WAVersion; fetchedAt: number } | null = null;
+
+async function getWaVersion(): Promise<WAVersion | undefined> {
+    if (cachedVersion && Date.now() - cachedVersion.fetchedAt < VERSION_CACHE_MS) return cachedVersion.version;
+    const { version, isLatest, error } = await fetchLatestWaWebVersion({});
+    if (!isLatest) {
+        logger.warn({ err: error }, 'Could not fetch the latest WhatsApp Web version; using the Baileys default');
+        return cachedVersion?.version;
+    }
+    cachedVersion = { version, fetchedAt: Date.now() };
+    return version;
+}
 
 function phoneFromJid(jid: string | undefined): string | null {
     return (jid && jidDecode(jid)?.user) || null;
@@ -74,8 +92,10 @@ export class WhatsAppSession {
 
         const { state: authState, saveCreds } = await useMultiFileAuthState(this.dir);
         if (authState.creds.account) this.phone = phoneFromJid(authState.creds.me?.id);
+        const version = await getWaVersion();
         const socket = makeWASocket({
             auth: authState,
+            version,
             qrTimeout: QR_TIMEOUT_MS,
             logger: this.baileysLog,
             browser: Browsers.ubuntu('Chrome'),
