@@ -7,13 +7,15 @@
   "type": "module",
   "main": "src/app.ts",
   "scripts": {
-    "dev": "node --env-file-if-exists=.env --watch src/app.ts",
-    "start": "node --env-file-if-exists=.env src/app.ts",
+    "dev": "node initiate && node --env-file-if-exists=.env --watch src/app.ts",
+    "start": "node initiate && node --env-file-if-exists=.env src/app.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "dotenv": "^8.2.0",
     "express": "^5.3.0",
+    "node-fetch": "^3.3.2",
     "pino": "^10.4.0",
     "qrcode": "^1.5.4",
     "zod": "^4.6.7"
